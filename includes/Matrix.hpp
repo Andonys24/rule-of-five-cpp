@@ -1,221 +1,84 @@
 #ifndef MATRIX
 #define MATRIX
 
+#include "DynamicArray.hpp"
+#include <iomanip>
 #include <iostream>
+
+/* FORMULA DE INDEXACIÓN (Row-Major Order):
+	   Para mapear una matriz 2D en un arreglo 1D:
+	   Índice = (fila_actual * total_columnas) + columna_actual
+
+	   Ejemplo Matriz 3x3 para elemento (1, 2):
+	   (1 * 3) + 2 = 5  -> El elemento 6 está en la posición 5 del array.
+*/
 
 template <typename T> class Matrix {
   private:
 	//  ==== Atributos ====
-	int rows;
-	int columns;
-	T **matrix;
-
-	//  ==== Metodos Privados ====
-	void generateMatrix();
-	void deleteMatrix();
-	void copyElementFrom(const Matrix<T> &other);
+	DynamicArray<T> data;
+	size_t rows;
+	size_t cols;
 
   public:
 	//   ==== Constructores ====
-	// Contructor
-	Matrix(int rows, int colums);
-	// Constructor de copia
-	Matrix(const Matrix<T> &other);
-	// Contructor de movimiento
-	Matrix(Matrix<T> &&other) noexcept;
+	// Constructor normal
+	Matrix(size_t r, size_t c);
 
-	//   ==== Operadores ====
-	// Operador de asignacion de copia
-	Matrix &operator=(const Matrix<T> &other);
-	// Operador de asignacion de movimiento
-	Matrix &operator=(Matrix<T> &&other) noexcept;
-
-	//   ==== Destructor ====
-	~Matrix();
+	//   ==== Sobrecarga de Operadores ====
+	// Acceso a elementos: matriz(fila, columna)
+	T &operator()(size_t r, size_t c);
+	// Versión de solo lectura
+	const T &operator()(size_t r, size_t c) const;
 
 	//  ==== Getters y Setters ====
-	int getRows() const;
-	int getColumns() const;
+	size_t getRows() const;
+	size_t getCols() const;
 
-	//  ==== Metodos de Instancia ====
-	void printMatrix() const;
-
-	//  ==== Metodos Staticos ====
-	static Matrix<T> transpose(const Matrix<T> &m);
-
-	//  ==== Sobrecargas de Operadores ====
-	T &operator()(int row, int column);
-	const T &operator()(int row, int column) const;
+	// ==== Metodos Publicos ====
+	// Método para imprimir la matriz de forma elegante
+	void print() const;
 };
 
 //  ==== Constructores ====
-
-// Contructor normal
-template <typename T> Matrix<T>::Matrix(int rows, int columns) : rows(rows), columns(columns), matrix(nullptr) {
-	std::cout << "[Constructor normal] this=" << this << " (" << rows << "x" << columns << ")" << std::endl;
-	this->generateMatrix();
-}
-
-// Constructor de Copia
-template <typename T>
-Matrix<T>::Matrix(const Matrix<T> &other) : rows(other.rows), columns(other.columns), matrix(nullptr) {
-	std::cout << "[Constructor copia] this=" << this;
-	std::cout << " <- &other=" << &other << " (" << rows << "x" << columns << ")" << std::endl;
-	this->generateMatrix();
-	this->copyElementFrom(other);
-}
-
-// Contructor de Movimiento
-template <typename T> Matrix<T>::Matrix(Matrix<T> &&other) noexcept : rows(0), columns(0), matrix(nullptr) {
-	std::cout << "[Constructor movimiento] this=" << this;
-	std::cout << " <- &other=" << &other << " (" << rows << "x" << columns << ")" << std::endl;
-	// Mover el recurso del otro objeto
-	rows = other.rows;
-	columns = other.columns;
-	matrix = other.matrix;
-
-	// Anular el puntero del objeto original (other)
-	other.matrix = nullptr;
-	other.rows = 0;
-	other.columns = 0;
-}
-
-//  ==== Operadores de Asignacion ====
-
-// Operador de asignacion de copia
-template <typename T> Matrix<T> &Matrix<T>::operator=(const Matrix<T> &other) {
-	std::cout << "[Asignacion copia] this=" << this;
-	std::cout << " <- &other=" << &other << " (" << rows << "x" << columns << ")" << std::endl;
-	// Validar que los objetos sean diferentes
-	if (this != &other) {
-		// Limpiar los recursos actuales
-		if (matrix != nullptr)
-			this->deleteMatrix();
-
-		// Copiar dimensiones
-		rows = other.rows;
-		columns = other.columns;
-
-		this->generateMatrix();
-		this->copyElementFrom(other);
+// Constructor: Inicializa el DynamicArray con el tamaño total (r * c)
+template <typename T> Matrix<T>::Matrix(size_t r, size_t c) : rows(r), cols(c), data(r * c) {
+	// Llenamos el len del DynamicArray para que coincida con la capacidad inicial
+	// Esto es necesario para que el operador [] de DynamicArray no lance error
+	for (size_t i = 0; i < (r * c); ++i) {
+		data.append(T()); // Inicializa con el valor por defecto (0 para números)
 	}
-
-	return *this;
 }
 
-// Operador de asignacion de Movimiento
-template <typename T> Matrix<T> &Matrix<T>::operator=(Matrix<T> &&other) noexcept {
-	std::cout << "[Asignacion movimiento] this=" << this;
-	std::cout << " <- &other=" << &other << " (" << rows << "x" << columns << ")" << std::endl;
-	if (this != &other) {
-		// Liberar los recursos
-		this->deleteMatrix();
-
-		// 'Robar' el recurso
-		rows = other.rows;
-		columns = other.columns;
-		matrix = other.matrix;
-
-		// Anular el puntero del objeto original (other)
-		other.matrix = nullptr;
-		other.rows = 0;
-		other.columns = 0;
+//  ==== Sobrecarga de Operadores ====
+template <typename T> T &Matrix<T>::operator()(size_t r, size_t c) {
+	if (r >= rows || c >= cols) {
+		throw std::out_of_range("Indice de matriz fuera de rango");
 	}
-
-	return *this;
+	// Aplicamos la formula: (fila * total_columnas) + columna
+	return data[r * cols + c];
 }
 
-//  ==== Destructor ====
-template <typename T> Matrix<T>::~Matrix() {
-	std::cout << "[Destructor] this=" << this << " (" << rows << "x" << columns << ")" << std::endl;
-	if (matrix != nullptr)
-		this->deleteMatrix();
-	rows = 0;
-	columns = 0;
+template <typename T> const T &Matrix<T>::operator()(size_t r, size_t c) const {
+	if (r >= rows || c >= cols) {
+		throw std::out_of_range("Indice de matriz fuera de rango (const)");
+	}
+	return data[r * cols + c];
 }
 
 //  ==== Getters Y setters ====
-template <typename T> int Matrix<T>::getRows() const { return rows; }
+template <typename T> size_t Matrix<T>::getRows() const { return rows; }
+template <typename T> size_t Matrix<T>::getCols() const { return cols; }
 
-template <typename T> int Matrix<T>::getColumns() const { return columns; }
-
-//  ==== Metodos Privados ====
-template <typename T> void Matrix<T>::copyElementFrom(const Matrix<T> &other) {
-	for (int i = 0; i < rows; i++) {
-		for (int j = 0; j < columns; j++) {
-			matrix[i][j] = other.matrix[i][j];
+// ==== Metodos Publicos ====
+template <typename T> void Matrix<T>::print() const {
+	for (size_t i = 0; i < rows; ++i) {
+		std::cout << "[ ";
+		for (size_t j = 0; j < cols; ++j) {
+			std::cout << std::setw(4) << (*this)(i, j) << " ";
 		}
+		std::cout << "]" << std::endl;
 	}
-}
-
-// Reservar espacios para la matriz segun las dimensiones
-template <typename T> void Matrix<T>::generateMatrix() {
-	// Declarar punteros de punteros (filas)
-	matrix = new T *[rows];
-
-	// Asignar memoria para cada fila (columnas)
-	for (int i = 0; i < rows; i++) {
-		matrix[i] = new T[columns];
-		// Llenarla con valores por defecto
-		for (int j = 0; j < columns; j++) {
-			matrix[i][j] = T{};
-		}
-	}
-}
-
-// Liberar memoria de la matriz
-template <typename T> void Matrix<T>::deleteMatrix() {
-	for (int i = 0; i < rows; i++)
-		delete[] matrix[i]; // Liberar cada fila
-
-	delete[] matrix; // Liberar el array de punteros
-	matrix = nullptr;
-}
-
-//  ==== Metodos de Instancia ====
-template <typename T> void Matrix<T>::printMatrix() const {
-	// Imprimir la matriz sin formato de ancho fijo para ser genérico
-	std::cout << std::endl;
-	for (int i = 0; i < rows; ++i) {
-		std::cout << "| ";
-		for (int j = 0; j < columns; ++j) {
-			std::cout << matrix[i][j] << " ";
-		}
-		std::cout << "|\n";
-	}
-	std::cout << std::endl;
-}
-
-//  ==== Metodos Estaticos ====
-template <typename T> Matrix<T> Matrix<T>::transpose(const Matrix<T> &m) {
-	Matrix<T> result(m.columns, m.rows);
-	for (int i = 0; i < m.rows; i++) {
-		for (int j = 0; j < m.columns; j++) {
-			result.matrix[j][i] = m.matrix[i][j];
-		}
-	}
-	return result;
-}
-
-//  ==== Sobrecargas de Operadores ====
-template <typename T> T &Matrix<T>::operator()(int row, int column) {
-	if (row < 0 || row >= rows)
-		throw std::out_of_range("Fila fuera de rango.");
-
-	if (column < 0 || column >= columns)
-		throw std::out_of_range("Columna fuera de rango.");
-
-	return matrix[row][column];
-}
-
-template <typename T> const T &Matrix<T>::operator()(int row, int column) const {
-	if (row < 0 || row >= rows)
-		throw std::out_of_range("Fila fuera de rango.");
-
-	if (column < 0 || column >= columns)
-		throw std::out_of_range("Columna fuera de rango.");
-
-	return matrix[row][column];
 }
 
 #endif
